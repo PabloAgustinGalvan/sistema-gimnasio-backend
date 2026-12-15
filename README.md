@@ -1,129 +1,134 @@
-# Sistema de Gestión de Gimnasio
+# Sistema de Gestión de Gimnasio — API REST
 
-Backend desarrollado en **Java con Spring Boot** para la gestión básica de un gimnasio.
+[![CI - Maven Build & Tests](https://github.com/PabloAgustinGalvan/sistema-gimnasio-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/PabloAgustinGalvan/sistema-gimnasio-backend/actions/workflows/ci.yml)
+![Java 17](https://img.shields.io/badge/Java-17-0284C7?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot 3.2.5](https://img.shields.io/badge/Spring_Boot-3.2.5-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Swagger / OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger_UI-85EA2D?style=flat-square&logo=swagger&logoColor=111827)
 
-El sistema permite administrar:
-- Socios
-- Rutinas personalizadas
-- Ejercicios
-- Estado activo/inactivo de los socios (pago de cuota)
-
-Proyecto realizado con fines educativos y como práctica de desarrollo backend.
-
----
-
-## Tecnologías utilizadas
-
-- Java
-- Spring Boot
-- Spring Data JPA
-- Hibernate
-- Maven
-- PostgreSQL
-- H2 (entorno de pruebas)
-- Postman (testing de endpoints)
+API RESTful modular desarrollada en **Java 17** y **Spring Boot 3** para la administración integral de **socios**, **rutinas personalizadas** y **catálogo de ejercicios** sobre **PostgreSQL**, siguiendo una arquitectura en capas limpia, pruebas unitarias con **JUnit 5 + Mockito**, documentación interactiva con **Swagger/OpenAPI** y despliegue containerizado con **Docker Compose**.
 
 ---
 
-## Modelo de dominio
+## Arquitectura
 
-### Socio
-- Nombre
-- Apellido
-- Teléfono
-- Fecha de inscripción / último pago
-- Estado `activo` (boolean)
-- Puede tener **una o varias rutinas**
+```text
+Cliente (Postman / Swagger / Frontend)
+        │
+        ▼
+  Controllers (REST / HTTP + @Valid)     -> SocioController, RutinaController, EjercicioController
+        │
+        ▼
+    Services (Lógica de negocio / DTOs)  -> SocioService, RutinaService, EjercicioService
+        │
+        ▼
+  Repositories (Spring Data JPA)         -> SocioRepository, RutinaRepository, EjercicioRepository
+        │
+        ▼
+    PostgreSQL (Persistencia relacional) -> socio, rutina, ejercicio, rutina_ejercicio
+```
 
-### Rutina
-- Nombre
-- Pertenece a un socio
-- Contiene varios ejercicios
+---
 
-### Ejercicio
-- Nombre (único)
-- Representa un catálogo de ejercicios
+## Modelo de Dominio
 
-### RutinaEjercicio
-- Entidad intermedia
-- Permite personalizar cada ejercicio dentro de una rutina:
-    - Series
-    - Repeticiones
-    - Descripción
+- **`Socio`**: `dni` (único), `nombre`, `apellido`, `telefono`, `fechaInscripcion`, `activo` *(control de cuota al día — al pasar de inactivo a activo actualiza automáticamente la fecha de pago)* y relación `1:N` con `Rutina`.
+- **`Rutina`**: `nombre`, asociada a un `Socio` (`N:1`) y compuesta por múltiples `RutinaEjercicio` (`1:N` con `orphanRemoval = true`).
+- **`Ejercicio`**: catálogo reutilizable con `nombre` único y validado (`@NotBlank`).
+- **`RutinaEjercicio`**: entidad intermedia que personaliza `series`, `repeticiones` y `descripcion` de cada ejercicio dentro de una rutina.
+- **DTOs**: `SocioUpdateDTO`, `RutinaUpdateDTO` y `RutinaEjercicioDTO` para actualizaciones parciales seguras sin exponer directamente las entidades.
+
+---
+
+## Endpoints de la API
+
+### Socios (`/socios`)
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/socios` | Lista todos los socios |
+| `GET` | `/socios/{id}` | Obtiene un socio por ID |
+| `POST` | `/socios` | Crea un nuevo socio (`@Valid`) |
+| `PUT` | `/socios/{id}` | Actualiza datos y/o estado `activo` (`SocioUpdateDTO`) |
+| `DELETE` | `/socios/{id}` | Elimina un socio por ID |
+
+### Rutinas (`/rutinas`)
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/rutinas` | Lista todas las rutinas |
+| `GET` | `/rutinas/{id}/rutinas` | Lista las rutinas asociadas a un socio |
+| `POST` | `/rutinas/socio/{socioId}` | Crea una rutina vinculada a un socio y ejercicios existentes |
+| `PUT` | `/rutinas/{id}` | Actualiza nombre y lista de ejercicios (`RutinaUpdateDTO`) |
+| `DELETE` | `/rutinas/{id}` | Elimina una rutina por ID |
+
+### Ejercicios (`/ejercicios`)
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/ejercicios` | Lista el catálogo de ejercicios |
+| `POST` | `/ejercicios` | Crea un nuevo ejercicio (`@Valid`) |
+
+### Ejemplos rápidos (`curl`)
+
+```bash
+# Crear un socio
+curl -X POST http://localhost:8080/socios \
+  -H "Content-Type: application/json" \
+  -d '{"dni": 40123456, "nombre": "Juan", "apellido": "Pérez", "telefono": "1155551234", "activo": true}'
+
+# Crear un ejercicio en el catálogo
+curl -X POST http://localhost:8080/ejercicios \
+  -H "Content-Type: application/json" \
+  -d '{"nombre": "Press Banca"}'
+
+# Listar socios
+curl http://localhost:8080/socios
+```
 
 ---
 
 ## Cómo ejecutar el proyecto
 
-### Requisitos
-- Java instalado
-- Maven
-- PostgreSQL en ejecución
+### Opción 1 — Con Docker Compose *(recomendada, levanta PostgreSQL + API en un comando)*
+
+```bash
+git clone https://github.com/PabloAgustinGalvan/sistema-gimnasio-backend.git
+cd sistema-gimnasio-backend
+docker compose up --build
+```
+
+### Opción 2 — Local con Java 17 + Maven + PostgreSQL
+
+1. Creá una base de datos `gym_db` en PostgreSQL (o configurá las variables de entorno `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`).
+2. Ejecutá la aplicación:
+
+```bash
+mvn spring-boot:run
+```
+
+### Documentación interactiva (Swagger UI)
+
+Con la aplicación corriendo en `http://localhost:8080`, abrí:
+
+```text
+http://localhost:8080/swagger-ui.html
+```
 
 ---
 
-### Clonar el repositorio
-```git clone https://github.com/tu-usuario/tu-repo.git```
+## Tests Automatizados e Integración Continua
 
-### Configuración de la base de datos
+Los servicios principales cuentan con pruebas unitarias usando **JUnit 5** y **Mockito** (`SocioServiceTest`, `RutinaServiceTest`, `EjercicioServiceTest`), ejecutadas automáticamente en cada `push` y `pull request` mediante **GitHub Actions** (`.github/workflows/ci.yml`).
 
-Editar el archivo `application.properties`:
-
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/gym_db
-spring.datasource.username=postgres
-spring.datasource.password=tu_password
-
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
+```bash
+mvn test
 ```
-### Desde la raiz del proyecto ejecutar:
-```mvn spring-boot:run```
 
-### La aplicacion quedara disponible en:
-```http://localhost:8080```
+---
 
-## Endpoints principales
-### Socios
-- GET /socios
-- GET /socios/{id}
-- POST /socios
-- PUT /socios/{id}
-- DELETE /socios/{id}
-
-### Rutinas
-- GET /rutinas
-- GET /rutinas/{id}
-- POST /rutinas/socio/{socioId}
-- DELETE /rutinas/{id}
-- PUT /rutinas/{id}
-
-### Ejercicios
-- GET /ejercicios
-- POST /ejercicios
-- PUT /ejercicios/{id}
-
-### Los endpoints fueron probados utilizando Postman, permitiendo validar:
-- Creacion de socios
-- Asignacion de rutinas
-- Asociacion de ejercicios
-- Actualizacion de datos
-- Eliminacion de registros
-
-## ¿Que aprendi de este proyecto?
-- Diseño de una API REST con Spring Boot
- -Uso de JPA y manejo de relaciones entre entidades
-- Separación de responsabilidades (Controller / Service / Repository)
-- Aplicación de reglas de negocio reales
-- Uso de DTOs para evitar exponer entidades
-- Manejo de errores comunes (claves foráneas, estados nulos, etc.)
-
-## Notas Adicionales
-- El estado "activo" del socio del socio representa si su cuota esta al dia o no.
-- La fecha de inscripción se utiliza como referencia del último pago.
-- La lógica automática de vencimiento (30 días sin pago) puede implementarse en futuras versiones.
-- Este proyecto corresponde únicamente al backend. No incluye frontend.
 ## Autor
-Pablo Agustin Galvan. 
-Estudiante de Licenciatura en Sistemas – UNGS
+
+**Pablo Agustín Galván** — Desarrollador Backend Java · UNGS  
+[Portfolio Web](https://pablo-galvan.netlify.app/) · [LinkedIn](https://www.linkedin.com/in/pablo-galvan-b6275826a/) · [GitHub](https://github.com/PabloAgustinGalvan)

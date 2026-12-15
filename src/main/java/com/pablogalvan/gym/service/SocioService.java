@@ -48,18 +48,12 @@ public class SocioService {
         }
 
         if (dto.getActivo() != null) {
-
-            // si pasa de false/null a true se considera pago
+            // Si pasa de inactivo a activo, actualiza la fecha de pago/inscripción
             if (dto.getActivo() && !socio.isActivo()) {
                 socio.setFechaInscripcion(LocalDate.now());
             }
-
             socio.setActivo(dto.getActivo());
         }
-            // pasa de activo a inactivo
-            if (!dto.getActivo()) {
-                socio.setActivo(false);
-            }
 
         return repo.save(socio);
     }
